@@ -38,9 +38,8 @@ namespace ec.edu.monster.vista
         public static string NumeroTarjeta(string cuenta) =>
             cuenta != null && cuenta.Length == 8 ? cuenta.Substring(0, 4) + " " + cuenta.Substring(4) : cuenta;
 
-        /// <summary>Símbolo según la moneda que manda el servidor (Soles, Dólares).</summary>
-        public static string Simbolo(string moneda) =>
-            (moneda ?? string.Empty).StartsWith("D", System.StringComparison.OrdinalIgnoreCase) ? "$" : "S/";
+        /// <summary>Símbolo de la moneda: EurekaBank GR01 trabaja solo en dólares.</summary>
+        public static string Simbolo(string moneda) => "$";
 
         /// <summary>
         /// Intentos que quedan según el mensaje del servidor ("Intentos restantes: 2"). Sin mensaje: los 3.

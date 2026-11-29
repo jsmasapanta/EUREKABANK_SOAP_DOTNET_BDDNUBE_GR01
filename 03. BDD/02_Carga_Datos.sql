@@ -16,23 +16,20 @@ GO
 
 -- Tabla: Moneda
 
-insert into moneda values ( '01', 'Soles' );
-insert into moneda values ( '02', 'Dolares' );
+-- EurekaBank GR01 trabaja solo en dolares: una sola moneda.
+insert into moneda values ( '01', 'Dolares' );
 
 -- Tabla: CargoMantenimiento
 
-insert into cargomantenimiento values ( '01', 3500.00, 7.00 );
-insert into cargomantenimiento values ( '02', 1200.00, 2.50 );
+insert into cargomantenimiento values ( '01', 1200.00, 2.50 );
 
 -- Tabla: CargoMovimiento
 
-insert into CostoMovimiento values ( '01', 2.00 );
-insert into CostoMovimiento values ( '02', 0.60 );
+insert into CostoMovimiento values ( '01', 0.60 );
 
 -- Tabla: InteresMensual
 
-insert into InteresMensual values ( '01', 0.70 );
-insert into InteresMensual values ( '02', 0.60 );
+insert into InteresMensual values ( '01', 0.60 );
 
 -- Tabla: TipoMovimiento
 
@@ -119,9 +116,9 @@ insert into cliente values( '00020', 'ZEGARRA', 'GARCIA', 'FERNANDO MOISES', '10
 
 insert into cuenta values('00200001','01','002','0001','00008',7000,'20080105','ACTIVO',15,'123456');
 insert into cuenta values('00200002','01','002','0001','00001',6800,'20080109','ACTIVO',3,'123456');
-insert into cuenta values('00200003','02','002','0001','00007',6000,'20080111','ACTIVO',6,'123456');
+insert into cuenta values('00200003','01','002','0001','00007',6000,'20080111','ACTIVO',6,'123456');
 insert into cuenta values('00100001','01','001','0004','00005',6900,'20080106','ACTIVO',7,'123456');
-insert into cuenta values('00100002','02','001','0004','00005',4500,'20080108','ACTIVO',4,'123456');
+insert into cuenta values('00100002','01','001','0004','00005',4500,'20080108','ACTIVO',4,'123456');
 insert into cuenta values('00300001','01','003','0002','00010',0000,'20080107','CANCELADO',3,'123456');
 
 -- Tabla: Movimiento
@@ -172,7 +169,7 @@ insert into movimiento values('00300001',03,'20080125','0002','002',7000,null);
 
 --  Tabla: Contador
 
-insert into Contador Values( 'Moneda', 2, 2 );
+insert into Contador Values( 'Moneda', 1, 2 );
 insert into Contador Values( 'TipoMovimiento', 10, 3 );
 insert into Contador Values( 'Sucursal', 7, 3 );
 insert into Contador Values( 'Empleado', 12, 4 );

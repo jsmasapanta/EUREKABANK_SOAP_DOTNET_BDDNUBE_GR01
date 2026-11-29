@@ -63,7 +63,7 @@ namespace ec.edu.monster.ws
             Ejecutar("Retiro", true, () => EurekaServicio.Instancia.RegistrarRetiro(cuenta, importe, codEmpleado));
 
         [SoapHeader(nameof(Token), Direction = SoapHeaderDirection.In)]
-        [WebMethod(Description = "Pasa el importe entre cuentas de la misma moneda (movimientos 009 y 008). Devuelve el saldo de la cuenta de origen.")]
+        [WebMethod(Description = "Pasa el importe entre dos cuentas en dólares (movimientos 009 y 008). Devuelve el saldo de la cuenta de origen.")]
         public decimal RegistrarTransferencia(string cuentaOrigen, string cuentaDestino, decimal importe, string codEmpleado) =>
             Ejecutar("Transferencia", true, () => EurekaServicio.Instancia.RegistrarTransferencia(cuentaOrigen, cuentaDestino, importe, codEmpleado));
 

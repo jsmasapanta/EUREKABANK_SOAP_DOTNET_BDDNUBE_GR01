@@ -59,7 +59,7 @@ Los clientes **no saben dónde está la base**: hablan SOAP con el servidor. Sol
 
 - **Protocolo:** SOAP 1.1 sobre HTTP (`basicHttpBinding`). Namespace XML `http://espe.edu.ec/eureka/`.
 - **Errores:** el servidor responde un **SOAP Fault** con `ErrorServicio { Codigo, Mensaje }`:
-  `VALOR_INVALIDO` (formato), `REGLA_NEGOCIO` (saldo insuficiente, cuenta cancelada, monedas distintas…), `CREDENCIALES_INVALIDAS`, `USUARIO_BLOQUEADO`, `SESION_INVALIDA` (token) y `ERROR_BD` (sin conexión con AWS RDS: internet o IP no permitida en el grupo de seguridad). Cada cliente muestra el `Mensaje` en rojo; si no llega al servidor dice *"No se pudo conectar a {url}. Verifica IP, puerto y red."*
+  `VALOR_INVALIDO` (formato), `REGLA_NEGOCIO` (saldo insuficiente, cuenta cancelada…), `CREDENCIALES_INVALIDAS`, `USUARIO_BLOQUEADO`, `SESION_INVALIDA` (token) y `ERROR_BD` (sin conexión con AWS RDS: internet o IP no permitida en el grupo de seguridad). Cada cliente muestra el `Mensaje` en rojo; si no llega al servidor dice *"No se pudo conectar a {url}. Verifica IP, puerto y red."*
 
 ## 2. Estructura del repositorio
 
@@ -91,7 +91,7 @@ Los clientes **no saben dónde está la base**: hablan SOAP con el servidor. Sol
 | `registrarRetiro(cuenta, importe, codEmpleado)` | nuevo saldo | valida saldo, resta, movimiento **004** |
 | `registrarTransferencia(origen, destino, importe, codEmpleado)` | saldo del origen | **009** en el origen y **008** en el destino, cada uno con la otra cuenta como referencia |
 
-**Reglas:** cuenta de 8 dígitos; importe mayor que cero, con máximo 2 decimales y hasta 1 000 000; la cuenta debe estar `ACTIVO`; el retiro y la transferencia exigen saldo suficiente; la transferencia es entre cuentas distintas y de la misma moneda. Las cuentas se leen con `UPDLOCK` dentro de la transacción, así dos operaciones simultáneas sobre la misma cuenta no se pisan. El número de movimiento es `int_cuencontmov + 1`.
+**Reglas:** cuenta de 8 dígitos; importe mayor que cero, con máximo 2 decimales y hasta 1 000 000; la cuenta debe estar `ACTIVO`; el retiro y la transferencia exigen saldo suficiente; la transferencia es entre cuentas distintas. **Todo es en dólares**: la tabla `Moneda` tiene un solo registro (`01 Dolares`), así que no hay cambios de moneda. Las cuentas se leen con `UPDLOCK` dentro de la transacción, así dos operaciones simultáneas sobre la misma cuenta no se pisan. El número de movimiento es `int_cuencontmov + 1`.
 
 ### Sesión con token (30 minutos)
 
@@ -207,7 +207,7 @@ powershell -ExecutionPolicy Bypass -File .\crear_bdd.ps1 -Usuario admin
 ```
 El script usa por defecto el endpoint de RDS (`-Servidor` para otro). También se pueden ejecutar en SSMS, conectándose al endpoint con `admin`, en orden: `01_Crea_BD.sql`, `02_Carga_Datos.sql`, `03_Crea_Login_monster.sql`.
 
-Resultado: 6 cuentas, 38 movimientos, 12 empleados (incluido `monster`) y el login de SQL `monster` (solo `db_datareader` + `db_datawriter`). Antes de recrear la base, detén el servidor SOAP: RDS no admite `SET SINGLE_USER`.
+Resultado: 6 cuentas, 38 movimientos, 12 empleados (incluido `monster`) y el login de SQL `monster` (solo `db_datareader` + `db_datawriter`). Como RDS no admite `SET SINGLE_USER`, `01_Crea_BD.sql` cierra con `KILL` las conexiones abiertas (por ejemplo, las del servidor en IIS) antes de recrear la base.
 
 > **Hora de los movimientos:** RDS trabaja en **UTC**. Por eso el servidor guarda la fecha con su hora local (`DateTime.Now`, Ecuador) en lugar de `GETDATE()`, que daría 5 horas de más.
 
@@ -215,12 +215,12 @@ Resultado: 6 cuentas, 38 movimientos, 12 empleados (incluido `monster`) y el log
 
 | Cuenta | Cliente | Moneda | Saldo inicial | Estado |
 |---|---|---|---|---|
-| 00100001 | Alan Aranda | Soles | 6 900.00 | ACTIVO |
+| 00100001 | Alan Aranda | Dólares | 6 900.00 | ACTIVO |
 | 00100002 | Alan Aranda | Dólares | 4 500.00 | ACTIVO |
-| 00200001 | Rosa Flores | Soles | 7 000.00 | ACTIVO |
-| 00200002 | Eric Coronel | Soles | 6 800.00 | ACTIVO |
+| 00200001 | Rosa Flores | Dólares | 7 000.00 | ACTIVO |
+| 00200002 | Eric Coronel | Dólares | 6 800.00 | ACTIVO |
 | 00200003 | Edgar Chávez | Dólares | 6 000.00 | ACTIVO |
-| 00300001 | Gabriel Gonzales | Soles | 0.00 | CANCELADO |
+| 00300001 | Gabriel Gonzales | Dólares | 0.00 | CANCELADO |
 
 ## Paso 1 — Servidor (`04. SERVIDOR`)
 
@@ -324,7 +324,7 @@ El script crea el sitio **EUREKA** en el puerto **8087**, abre el firewall y mue
 | 8 | Saldo insuficiente | 00100001, 50000 | "Saldo insuficiente…" |
 | 9 | Cuenta cancelada | retiro en 00300001 | "La cuenta 00300001 no está activa (CANCELADO)." |
 | 10 | Transferencia | 00100001 → 00200001, 100 | Movimientos 009 y 008 con referencia cruzada |
-| 11 | Monedas distintas | 00100001 → 00100002 | "Solo se puede transferir entre cuentas de la misma moneda." |
+| 11 | Transferencia en dólares | 00100001 → 00100002, 10 | Movimientos 009 y 008; todas las cuentas son en dólares ($ en los clientes) |
 | 12 | Más de 2 decimales | 1.555 | "El importe admite como máximo 2 decimales." |
 | 13 | Sin acceso a AWS RDS (otra red sin actualizar `eurekabank-sg`) | cualquier operación | "No se pudo acceder a la base de datos EUREKABANK en AWS RDS. Verifique la conexión a internet y que la IP pública del servidor esté permitida en el grupo de seguridad (puerto 1433)." |
 | 14 | Servidor SOAP apagado | — | "No se pudo conectar a http://…:8087/WSEureka.svc. Verifica IP, puerto y red." |

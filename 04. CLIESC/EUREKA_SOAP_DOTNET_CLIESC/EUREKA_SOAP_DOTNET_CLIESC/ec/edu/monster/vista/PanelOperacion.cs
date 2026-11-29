@@ -129,7 +129,7 @@ namespace ec.edu.monster.vista
             {
                 case TipoOperacion.Deposito: return "Suma el importe al saldo de la cuenta.";
                 case TipoOperacion.Retiro: return "Resta el importe del saldo; la cuenta debe tener saldo suficiente.";
-                default: return "Pasa el importe de una cuenta a otra de la misma moneda.";
+                default: return "Pasa el importe de una cuenta a otra (en dólares).";
             }
         }
 

@@ -15,9 +15,15 @@ Proyecto       :  EurekaBank SOAP .NET con BDD en la nube (AWS) - ESPE Arquitect
 USE master;
 GO
 
--- AWS RDS no admite SET SINGLE_USER (con copias de seguridad activas): detenga el servidor SOAP (IIS) antes de recrear la base.
+-- AWS RDS no admite SET SINGLE_USER (con copias de seguridad activas): se cierran las conexiones abiertas
+-- (por ejemplo, las del servidor SOAP en IIS) con KILL antes de borrar la base.
 IF EXISTS (SELECT name FROM master.sys.databases WHERE name = 'EUREKABANK')
 BEGIN
+	DECLARE @cerrar NVARCHAR(MAX) = N'';
+	SELECT @cerrar += N'KILL ' + CAST(session_id AS NVARCHAR(10)) + N'; '
+	FROM sys.dm_exec_sessions
+	WHERE database_id = DB_ID('EUREKABANK') AND session_id <> @@SPID;
+	EXEC (@cerrar);
 	DROP DATABASE EUREKABANK;
 END;
 GO

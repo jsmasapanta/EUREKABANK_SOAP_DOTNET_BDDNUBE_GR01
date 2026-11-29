@@ -30,7 +30,7 @@ public partial class OperacionPage : ContentPage
         {
             TipoOperacion.Deposito => "Suma el importe al saldo de la cuenta.",
             TipoOperacion.Retiro => "Resta el importe del saldo; la cuenta debe tener saldo suficiente.",
-            _ => "Pasa el importe de una cuenta a otra de la misma moneda."
+            _ => "Pasa el importe de una cuenta a otra (en dólares)."
         };
     }
 

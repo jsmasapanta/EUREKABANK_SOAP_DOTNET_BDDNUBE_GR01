@@ -266,7 +266,7 @@ namespace ec.edu.monster.servicio
         }
 
         /// <summary>
-        /// Pasa el importe de una cuenta a otra de la misma moneda: movimiento 009 (salida) en el origen
+        /// Pasa el importe de una cuenta a otra (todas en dólares): movimiento 009 (salida) en el origen
         /// y 008 (ingreso) en el destino, cada uno con la otra cuenta como referencia. Devuelve el saldo del origen.
         /// </summary>
         public decimal RegistrarTransferencia(string cuentaOrigen, string cuentaDestino, decimal importe, string codEmpleado)
@@ -293,11 +293,6 @@ namespace ec.edu.monster.servicio
                 EstadoCuenta origen = a.Codigo == cuentaOrigen ? a : b;
                 EstadoCuenta destino = a.Codigo == cuentaOrigen ? b : a;
 
-                if (origen.Moneda != destino.Moneda)
-                {
-                    throw new ReglaNegocioException("Solo se puede transferir entre cuentas de la misma moneda.");
-                }
-
                 decimal saldoOrigen = Aplicar(cn, tx, origen, -importe, Constantes.TipoTransferenciaSalida, codEmpleado, cuentaDestino);
                 Aplicar(cn, tx, destino, importe, Constantes.TipoTransferenciaIngreso, codEmpleado, cuentaOrigen);
                 return saldoOrigen;
@@ -316,7 +311,6 @@ namespace ec.edu.monster.servicio
         private class EstadoCuenta
         {
             public string Codigo;
-            public string Moneda;
             public decimal Saldo;
             public int ContadorMovimientos;
         }
@@ -344,7 +338,7 @@ namespace ec.edu.monster.servicio
         private static EstadoCuenta LeerCuentaBloqueada(SqlConnection cn, SqlTransaction tx, string cuenta)
         {
             const string sql = @"
-                SELECT chr_monecodigo, dec_cuensaldo, int_cuencontmov, vch_cuenestado
+                SELECT dec_cuensaldo, int_cuencontmov, vch_cuenestado
                 FROM Cuenta WITH (UPDLOCK, ROWLOCK)
                 WHERE chr_cuencodigo = @cuenta";
 
@@ -357,7 +351,7 @@ namespace ec.edu.monster.servicio
                     {
                         throw new ReglaNegocioException("La cuenta " + cuenta + " no existe.");
                     }
-                    string estado = dr.GetString(3);
+                    string estado = dr.GetString(2);
                     if (estado != "ACTIVO")
                     {
                         throw new ReglaNegocioException("La cuenta " + cuenta + " no está activa (" + estado + ").");
@@ -365,9 +359,8 @@ namespace ec.edu.monster.servicio
                     return new EstadoCuenta
                     {
                         Codigo = cuenta,
-                        Moneda = dr.GetString(0),
-                        Saldo = dr.GetDecimal(1),
-                        ContadorMovimientos = dr.GetInt32(2)
+                        Saldo = dr.GetDecimal(0),
+                        ContadorMovimientos = dr.GetInt32(1)
                     };
                 }
             }
