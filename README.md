@@ -348,4 +348,4 @@ Para volver a los datos iniciales, ejecuta otra vez `03. BDD\crear_bdd.ps1`.
 
 El documento y la presentación siguen el formato del proyecto de referencia indicado por el docente (portada, índices de tablas y figuras, estilos y estructura). Al abrir el docx, si un índice aparece vacío: clic derecho sobre él → **Actualizar campo**.
 
-Las capturas del panel, la consola, el escritorio y la web se tomaron contra la base en AWS (solo dólares). Las del móvil son del TG.1.2 y todavía muestran Soles: hay que volver a tomarlas en la tablet.
+Todas las capturas (panel, consola, escritorio, web y móvil en la tablet Samsung SM-P610) se tomaron contra la base en AWS, solo en dólares.
