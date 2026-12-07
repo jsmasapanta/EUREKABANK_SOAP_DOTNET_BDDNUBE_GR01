@@ -171,6 +171,89 @@ public sealed class ClienteSoap
         Decimal((await InvocarAsync("registrarTransferencia",
             ("cuentaOrigen", origen), ("cuentaDestino", destino), ("importe", Numero(importe)), ("codEmpleado", codEmpleado))).Value);
 
+    // ---------- Mashup: agencias, pagos QR y conversión de moneda ----------
+
+    public async Task<Agencia[]> ListarAgenciasAsync()
+    {
+        XElement r = await InvocarAsync("listarAgencias");
+        return r.Elements().Where(e => e.Name.LocalName == "Agencia").Select(a => new Agencia
+        {
+            Codigo = Texto(a, "Codigo"),
+            Nombre = Texto(a, "Nombre"),
+            Direccion = Texto(a, "Direccion"),
+            Ciudad = Texto(a, "Ciudad"),
+            Provincia = Texto(a, "Provincia"),
+            Telefono = Texto(a, "Telefono"),
+            Correo = Texto(a, "Correo"),
+            Latitud = Decimal(Texto(a, "Latitud")),
+            Longitud = Decimal(Texto(a, "Longitud")),
+            Horario = Texto(a, "Horario"),
+            Servicios = Texto(a, "Servicios")
+        }).ToArray();
+    }
+
+    /// <summary>Comercio del QR; si es un cobro trae el importe fijo y el vencimiento.</summary>
+    public async Task<Comercio> IdentificarComercioAsync(string codigoQr)
+    {
+        XElement r = await InvocarAsync("identificarComercio", ("codigoQr", codigoQr));
+        string importe = Texto(r, "ImporteCobro"), vence = Texto(r, "VenceCobro");
+        return new Comercio
+        {
+            Codigo = Texto(r, "Codigo"),
+            Nombre = Texto(r, "Nombre"),
+            Ruc = Texto(r, "Ruc"),
+            Direccion = Texto(r, "Direccion"),
+            Telefono = Texto(r, "Telefono"),
+            ContenidoQr = Texto(r, "ContenidoQr"),
+            ImporteCobro = importe.Length > 0 ? Decimal(importe) : 0m,
+            VenceCobro = vence.Length > 0 ? DateTime.Parse(vence, CultureInfo.InvariantCulture) : null
+        };
+    }
+
+    public async Task<Pago> PagarQrAsync(SolicitudPagoQr s) =>
+        LeerPago(await InvocarAsync("registrarPagoQr", ("codigoQr", s.CodigoQr), ("cuenta", s.Cuenta), ("claveCuenta", s.ClaveCuenta),
+            ("importe", Numero(s.Importe)), ("codEmpleado", s.CodEmpleado), ("claveIdempotencia", s.ClaveIdempotencia)));
+
+    public async Task<Pago[]> TraerPagosAsync(string cuenta)
+    {
+        XElement r = await InvocarAsync("traerPagos", ("cuenta", cuenta));
+        return r.Elements().Where(e => e.Name.LocalName == "Pago").Select(p => { Pago pago = LeerPago(p); pago.SaldoCuenta = null; return pago; }).ToArray();
+    }
+
+    public async Task<Conversion> ConvertirSaldoAsync(string cuenta, string moneda)
+    {
+        XElement r = await InvocarAsync("convertirSaldo", ("cuenta", cuenta), ("moneda", moneda));
+        return new Conversion
+        {
+            Cuenta = Texto(r, "Cuenta"),
+            SaldoUsd = Decimal(Texto(r, "SaldoUsd")),
+            Moneda = Texto(r, "Moneda"),
+            Tasa = Decimal(Texto(r, "Tasa")),
+            SaldoConvertido = Decimal(Texto(r, "SaldoConvertido")),
+            FechaTasa = Texto(r, "FechaTasa"),
+            Fuente = Texto(r, "Fuente")
+        };
+    }
+
+    public async Task<string[]> MonedasAsync() =>
+        (await InvocarAsync("monedas")).Elements().Select(e => e.Value.Trim()).Where(v => v.Length > 0).ToArray();
+
+    private static Pago LeerPago(XElement p) => new Pago
+    {
+        Referencia = Texto(p, "Referencia"),
+        Fecha = DateTime.Parse(Texto(p, "Fecha"), CultureInfo.InvariantCulture),
+        Cuenta = Texto(p, "Cuenta"),
+        Cliente = Texto(p, "Cliente"),
+        Comercio = Texto(p, "Comercio"),
+        Ruc = Texto(p, "Ruc"),
+        Importe = Decimal(Texto(p, "Importe")),
+        Moneda = Texto(p, "Moneda"),
+        Estado = Texto(p, "Estado"),
+        Movimiento = int.Parse(Texto(p, "Movimiento"), CultureInfo.InvariantCulture),
+        Empleado = Texto(p, "Empleado"),
+        SaldoCuenta = Decimal(Texto(p, "SaldoCuenta"))
+    };
+
     /// <summary>Envía la petición y devuelve el elemento &lt;operacionResult&gt;, o lanza el mensaje del Fault.</summary>
     private async Task<XElement> InvocarAsync(string operacion, params (string Nombre, string Valor)[] parametros)
     {

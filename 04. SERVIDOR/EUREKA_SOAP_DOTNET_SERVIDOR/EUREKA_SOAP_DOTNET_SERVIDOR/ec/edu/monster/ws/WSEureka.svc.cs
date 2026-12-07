@@ -42,6 +42,38 @@ namespace ec.edu.monster.ws
         public decimal RegistrarTransferencia(string cuentaOrigen, string cuentaDestino, decimal importe, string codEmpleado) =>
             Ejecutar("Transferencia", true, () => EurekaServicio.Instancia.RegistrarTransferencia(cuentaOrigen, cuentaDestino, importe, codEmpleado));
 
+        // ---------- Mashup: agencias, pagos QR y conversión de moneda ----------
+
+        public List<Agencia> ListarAgencias() =>
+            Ejecutar("Agencias", true, () => EurekaServicio.Instancia.ListarAgencias());
+
+        public List<Comercio> ListarComercios() =>
+            Ejecutar("Comercios", true, () => EurekaServicio.Instancia.ListarComercios());
+
+        public Comercio IdentificarComercio(string codigoQr) =>
+            Ejecutar("IdentificarQR", true, () => EurekaServicio.Instancia.IdentificarComercio(codigoQr));
+
+        public CobroQr GenerarCobroQr(string codigoComercio, decimal importe, string codEmpleado) =>
+            Ejecutar("CobroQR", true, () => EurekaServicio.Instancia.GenerarCobroQr(codigoComercio, importe, codEmpleado));
+
+        public CobroQr ConsultarCobroQr(string codigoQr) =>
+            Ejecutar("EstadoCobroQR", true, () => EurekaServicio.Instancia.ConsultarCobroQr(codigoQr));
+
+        public Pago RegistrarPagoQr(string codigoQr, string cuenta, string claveCuenta, decimal importe, string codEmpleado, string claveIdempotencia) =>
+            Ejecutar("PagoQR", true, () => EurekaServicio.Instancia.RegistrarPagoQr(new SolicitudPagoQr
+            {
+                CodigoQr = codigoQr, Cuenta = cuenta, ClaveCuenta = claveCuenta, Importe = importe,
+                CodEmpleado = codEmpleado, ClaveIdempotencia = claveIdempotencia
+            }));
+
+        public List<Pago> TraerPagos(string cuenta) =>
+            Ejecutar("HistorialPagos", true, () => EurekaServicio.Instancia.TraerPagos(cuenta));
+
+        public Conversion ConvertirSaldo(string cuenta, string moneda) =>
+            Ejecutar("Conversion", true, () => EurekaServicio.Instancia.ConvertirSaldo(cuenta, moneda));
+
+        public List<string> Monedas() => new List<string>(EurekaServicio.MonedasConversion);
+
         private static T Ejecutar<T>(string operacion, bool requiereToken, Func<T> accion)
         {
             bool exito = false;

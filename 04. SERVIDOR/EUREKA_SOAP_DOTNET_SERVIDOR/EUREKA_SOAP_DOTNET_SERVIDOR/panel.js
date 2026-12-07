@@ -5,7 +5,8 @@ const URL_SOAP = new URL("WSEureka.svc", location.href).href;
 const NS = "http://espe.edu.ec/eureka/";
 const OPERACIONES = {
   Deposito: ["Depósitos", "var(--verde)"], Retiro: ["Retiros", "var(--rojo)"], Transferencia: ["Transferencias", "var(--azul)"],
-  Consulta: ["Consultas", "var(--cian)"], Movimientos: ["Movimientos", "var(--morado)"]
+  Consulta: ["Consultas", "var(--cian)"], Movimientos: ["Movimientos", "var(--morado)"],
+  PagoQR: ["Pagos QR", "var(--amarillo)"], CobroQR: ["Cobros QR generados", "#fb923c"], Agencias: ["Mapa de agencias", "#14b8a6"], Conversion: ["Conversión de moneda", "#f472b6"]
 };
 const COLOR_CLIENTE = { WEB: "var(--cian)", MOVIL: "var(--verde)", ESCRITORIO: "var(--morado)", CONSOLA: "var(--amarillo)", PANEL: "var(--azul)", OTRO: "#94a3b8" };
 const CLAVE_SESION = "panel_eureka";
@@ -100,6 +101,23 @@ function mostrarPanel() {
   enlace("lnkAsmx", new URL("WSEureka.asmx", location.href).href);
   enlace("lnkWeb", `${location.protocol}//${location.hostname}:5087`);
   refrescar(); clearInterval(reloj); reloj = setInterval(refrescar, 3000);
+  cargarComercios();
+}
+
+/** Pestaña Comercios QR: cada comercio (listarComercios) con la imagen PNG de su QR que genera QrImagen.ashx. */
+async function cargarComercios() {
+  try {
+    const lista = hijos(await soap("listarComercios", {}, sesion.token), "Comercio");
+    $("listaComercios").innerHTML = lista.map(c => `
+      <article class="comercio">
+        <img src="QrImagen.ashx?comercio=${encodeURIComponent(texto(c, "Codigo"))}" alt="Código QR de ${esc(texto(c, "Nombre"))}" width="200" height="200">
+        <h3>${esc(texto(c, "Nombre"))}</h3>
+        <p>RUC ${esc(texto(c, "Ruc"))}<br>${esc(texto(c, "Direccion"))}</p>
+        <code>${esc(texto(c, "ContenidoQr"))}</code>
+      </article>`).join("") || `<p class="tenue">No hay comercios activos.</p>`;
+  } catch (err) {
+    if (!revisarSesion(err)) $("listaComercios").innerHTML = `<p class="mal">✖ ${esc(err.message)}</p>`;
+  }
 }
 
 document.querySelectorAll(".pestana").forEach(b => b.onclick = () => {

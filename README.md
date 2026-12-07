@@ -17,7 +17,7 @@ Operaciones: **consultar cuenta y movimientos, depósito, retiro y transferencia
 | **Endpoint de la BDD** | `eurekabank.c2pmqkss600p.us-east-1.rds.amazonaws.com,1433` (solo acepta la IP pública del servidor, grupo de seguridad `eurekabank-sg`) |
 | **Panel del servidor** | `http://IP-DE-LA-PC:8087/` en IIS (estado, sesiones, peticiones por cliente y prueba rápida) |
 | **Servidor SOAP** | `http://IP-DE-LA-PC:8087/WSEureka.svc` en IIS (WSDL: `?wsdl`) · por defecto `192.168.100.2` |
-| **Página ASMX** | `http://IP-DE-LA-PC:8087/WSEureka.asmx` (las mismas 8 operaciones) |
+| **Página ASMX** | `http://IP-DE-LA-PC:8087/WSEureka.asmx` (las mismas operaciones del WCF, incluidas las del mashup) |
 | **Cliente web** | `http://IP-DE-LA-PC:5087` en IIS (sitio `EUREKA_WEB`, se publica con `04. CLIWEB\publicar_web_iis.ps1` como administrador) |
 | **IDE** | Visual Studio 2022 Community |
 | **Paquetes** | `ec.edu.monster.db` · `modelo` · `servicio` · `ws` (servidor) y `modelo` · `vista` · `controlador` · `servicio` (clientes) |
@@ -37,6 +37,26 @@ Todos piden `monster` / `monster69`, muestran los intentos restantes que envía 
 | <img src="05.%20DOCUMENTACI%C3%93N/capturas/CLIESC/01_login_intentos.png" width="420"> | <img src="05.%20DOCUMENTACI%C3%93N/capturas/CLICON/03_login_error.png" width="420"> |
 | **Móvil (tablet Samsung SM-P610)** | **Móvil: intentos restantes** |
 | <img src="05.%20DOCUMENTACI%C3%93N/capturas/CLIMOV/01_login.png" width="420"> | <img src="05.%20DOCUMENTACI%C3%93N/capturas/CLIMOV/03_login_intentos.png" width="420"> |
+
+## Mashup: cobro y pago con QR, agencias con rutas y conversión de moneda
+
+Ampliación según el **Taller Mashup EurekaBank .NET/SQL** del Ing. Campaña. **Consola y escritorio** solo llevan la base a la nube; los mashups están en **web y móvil** (y en el servidor SOAP).
+
+| Módulo | Qué hace | Servicios externos |
+|---|---|---|
+| **Cobrar con QR** (web) | El comercio genera un cobro con el importe; el QR **vence a los 10 minutos** y se paga **una sola vez**. La página muestra la cuenta regresiva y cambia sola a «Pagado» | QRCoder (`QrImagen.ashx` dibuja el PNG en el servidor) |
+| **Pagar con QR** | Leer el QR (cámara, foto o escrito), ver el comercio y el importe fijo del cobro (o escribirlo con el QR fijo del comercio), pagar con la clave de 6 dígitos de la cuenta, comprobante e historial | html5-qrcode (web) · ZXing.Net.Maui (cámara de la tablet) |
+| **Agencias** | Mapa con las agencias, ubicación del cliente (GPS o toque en el mapa), agencia más cercana, rutas alternativas con la **mejor ruta** e indicaciones | Leaflet + OpenStreetMap · Geolocation API / GPS de la tablet · OSRM |
+| **Conversión** | Saldo de la cuenta en EUR, COP, PEN, MXN, BRL, CLP, ARS, GBP, JPY o CNY (el banco sigue en dólares) | API Frankfurter (`api.frankfurter.dev`, sin clave) |
+
+- **Base (`03. BDD/05_Mashup.sql`, en la misma base `EUREKABANK`):** tablas `Agencia` (latitud/longitud), `Establecimiento` (comercio con su cuenta receptora), `CodigoQR` (QR fijo, token UUID), `SolicitudPagoQR` (cobro: importe, vencimiento y estado `PENDIENTE`/`PAGADA`/`ANULADA`) y `Pago` (clave de idempotencia única + índice único filtrado para que un cobro se pague una sola vez); movimientos **011 Pago QR** y **012 Cobro QR**; 6 agencias y 3 comercios de ejemplo. `crear_bdd.ps1` ya ejecuta los 4 scripts.
+- **QR:** contiene solo `EUREKABANK|COBRO|<uuid>` (cobro) o `EUREKABANK|PAY|<uuid>` (QR fijo) — ni cuenta, ni saldo, ni claves. El servidor debita al cliente y acredita al comercio en **una sola transacción**; un cobro vencido o ya pagado se rechaza y reenviar el mismo pago **no cobra dos veces**.
+- **Operaciones SOAP nuevas** (WCF y ASMX, con el token en la cabecera): `listarAgencias`, `listarComercios`, `identificarComercio`, `generarCobroQr`, `consultarCobroQr`, `registrarPagoQr`, `traerPagos`, `convertirSaldo` y `monedas`. Imagen del QR: `http://IP:8087/QrImagen.ashx?comercio=E001` o `?cobro=<uuid>`. El panel tiene la pestaña **Comercios QR**.
+- **Cámara y GPS en el navegador** solo funcionan con **https o localhost**: `publicar_web_iis.ps1` agrega `https://IP:5444` (certificado de prueba: aceptar el aviso la primera vez). Sin https, el QR se puede **subir como foto** o escribir, y la ubicación se marca tocando el mapa.
+
+| Web: cobro QR del comercio | Web: mejor ruta (OSRM) | Móvil: pago QR con la cámara |
+|:-:|:-:|:-:|
+| <img src="05.%20DOCUMENTACI%C3%93N/capturas/CLIWEB/15_cobro_pagado.png" width="300"> | <img src="05.%20DOCUMENTACI%C3%93N/capturas/CLIWEB/20_agencias_mejor_ruta.png" width="300"> | <img src="05.%20DOCUMENTACI%C3%93N/capturas/CLIMOV/15_pagoqr_comprobante.png" width="300"> |
 
 ---
 
@@ -68,7 +88,7 @@ Los clientes **no saben dónde está la base**: hablan SOAP con el servidor. Sol
                         03_SECUENCIA, 04_CLASES, 05_ARQUITECTURA
 02. MER/                modelo conceptual, lógico y físico (.puml + .png)
 03. BDD/                01_Crea_BD.sql, 02_Carga_Datos.sql, 03_Crea_Login_monster.sql,
-                        04_Consultas_Prueba.sql y crear_bdd.ps1 (ejecuta todo contra AWS RDS)
+                        04_Consultas_Prueba.sql, 05_Mashup.sql y crear_bdd.ps1 (ejecuta todo contra AWS RDS)
 04. SERVIDOR/           EUREKA_SOAP_DOTNET_SERVIDOR (WCF .NET Framework 4.7.2, panel index.html) + publicar_iis.ps1
 04. CLICON/             EUREKA_SOAP_DOTNET_CLICON  (consola .NET Framework 4.7.2)
 04. CLIESC/             EUREKA_SOAP_DOTNET_CLIESC  (Windows Forms .NET Framework 4.7.2)
@@ -111,7 +131,7 @@ La raíz del sitio abre el **panel** (`index.html` + `panel.js` + `panel.css` + 
 
 ### WCF (`.svc`) y ASMX (`.asmx`)
 
-El servidor publica las mismas 8 operaciones de dos formas; las dos son SOAP, usan `EurekaServicio` y la misma base:
+El servidor publica las mismas operaciones (las 8 bancarias y las 9 del mashup) de dos formas; las dos son SOAP, usan `EurekaServicio` y la misma base:
 
 | | `WSEureka.svc` | `WSEureka.asmx` |
 |---|---|---|
@@ -205,9 +225,9 @@ En PowerShell, dentro de `03. BDD` (la clave de `admin` va en una variable de en
 $env:SQLCMDPASSWORD = "<clave de admin>"
 powershell -ExecutionPolicy Bypass -File .\crear_bdd.ps1 -Usuario admin
 ```
-El script usa por defecto el endpoint de RDS (`-Servidor` para otro). También se pueden ejecutar en SSMS, conectándose al endpoint con `admin`, en orden: `01_Crea_BD.sql`, `02_Carga_Datos.sql`, `03_Crea_Login_monster.sql`.
+El script usa por defecto el endpoint de RDS (`-Servidor` para otro). También se pueden ejecutar en SSMS, conectándose al endpoint con `admin`, en orden: `01_Crea_BD.sql`, `02_Carga_Datos.sql`, `03_Crea_Login_monster.sql` y `05_Mashup.sql`.
 
-Resultado: 6 cuentas, 38 movimientos, 12 empleados (incluido `monster`) y el login de SQL `monster` (solo `db_datareader` + `db_datawriter`). Como RDS no admite `SET SINGLE_USER`, `01_Crea_BD.sql` cierra con `KILL` las conexiones abiertas (por ejemplo, las del servidor en IIS) antes de recrear la base.
+Resultado: 9 cuentas (6 de clientes y 3 de los comercios del mashup), 41 movimientos, 12 empleados (incluido `monster`) y el login de SQL `monster` (solo `db_datareader` + `db_datawriter`). Como RDS no admite `SET SINGLE_USER`, `01_Crea_BD.sql` cierra con `KILL` las conexiones abiertas (por ejemplo, las del servidor en IIS) antes de recrear la base.
 
 > **Hora de los movimientos:** RDS trabaja en **UTC**. Por eso el servidor guarda la fecha con su hora local (`DateTime.Now`, Ecuador) en lugar de `GETDATE()`, que daría 5 horas de más.
 

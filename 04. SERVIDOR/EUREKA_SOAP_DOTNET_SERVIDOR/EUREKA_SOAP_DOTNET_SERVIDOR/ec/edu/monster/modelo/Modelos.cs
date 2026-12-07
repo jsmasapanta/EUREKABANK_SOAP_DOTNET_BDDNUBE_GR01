@@ -17,6 +17,110 @@ namespace ec.edu.monster.modelo
         public const string TipoRetiro = "004";
         public const string TipoTransferenciaIngreso = "008";
         public const string TipoTransferenciaSalida = "009";
+        public const string TipoPagoQr = "011";
+        public const string TipoCobroQr = "012";
+    }
+
+    // ---------- Mashup: agencias, pagos QR y conversión de moneda ----------
+
+    /// <summary>Agencia del banco con sus coordenadas (tabla Agencia). El mapa la ubica y OSRM calcula la ruta hacia ella.</summary>
+    [DataContract(Namespace = Constantes.NamespaceServicio)]
+    public class Agencia
+    {
+        [DataMember(Order = 1)] public string Codigo { get; set; }
+        [DataMember(Order = 2)] public string Nombre { get; set; }
+        [DataMember(Order = 3)] public string Direccion { get; set; }
+        [DataMember(Order = 4)] public string Ciudad { get; set; }
+        [DataMember(Order = 5)] public string Provincia { get; set; }
+        [DataMember(Order = 6)] public string Telefono { get; set; }
+        [DataMember(Order = 7)] public string Correo { get; set; }
+        [DataMember(Order = 8)] public decimal Latitud { get; set; }
+        [DataMember(Order = 9)] public decimal Longitud { get; set; }
+        [DataMember(Order = 10)] public string Horario { get; set; }
+        [DataMember(Order = 11)] public string Servicios { get; set; }
+    }
+
+    /// <summary>Comercio identificado por un código QR. No incluye la cuenta receptora: el cliente no la necesita ver.</summary>
+    [DataContract(Namespace = Constantes.NamespaceServicio)]
+    public class Comercio
+    {
+        [DataMember(Order = 1)] public string Codigo { get; set; }
+        [DataMember(Order = 2)] public string Nombre { get; set; }
+        [DataMember(Order = 3)] public string Ruc { get; set; }
+        [DataMember(Order = 4)] public string Direccion { get; set; }
+        [DataMember(Order = 5)] public string Telefono { get; set; }
+        /// <summary>Texto que va dentro del QR: EUREKABANK|PAY|token (fijo) o EUREKABANK|COBRO|token (cobro).</summary>
+        [DataMember(Order = 6)] public string ContenidoQr { get; set; }
+        /// <summary>Importe fijo si el QR es un cobro; 0 si es el QR fijo del comercio (el cliente escribe el importe).</summary>
+        [DataMember(Order = 7)] public decimal ImporteCobro { get; set; }
+        /// <summary>Hasta cuándo vale el cobro (solo en cobros QR).</summary>
+        [DataMember(Order = 8)] public DateTime? VenceCobro { get; set; }
+    }
+
+    /// <summary>Cobro QR que genera el comercio (tabla SolicitudPagoQR): importe fijo, vence y se paga una sola vez.</summary>
+    [DataContract(Namespace = Constantes.NamespaceServicio)]
+    public class CobroQr
+    {
+        [DataMember(Order = 1)] public string Token { get; set; }
+        /// <summary>Texto del QR: EUREKABANK|COBRO|token.</summary>
+        [DataMember(Order = 2)] public string ContenidoQr { get; set; }
+        [DataMember(Order = 3)] public string CodigoComercio { get; set; }
+        [DataMember(Order = 4)] public string Comercio { get; set; }
+        [DataMember(Order = 5)] public decimal Importe { get; set; }
+        [DataMember(Order = 6)] public string Moneda { get; set; }
+        [DataMember(Order = 7)] public DateTime Creado { get; set; }
+        [DataMember(Order = 8)] public DateTime Vence { get; set; }
+        /// <summary>PENDIENTE, PAGADA, VENCIDA o ANULADA.</summary>
+        [DataMember(Order = 9)] public string Estado { get; set; }
+        /// <summary>Referencia del pago cuando ya fue pagado.</summary>
+        [DataMember(Order = 10)] public string ReferenciaPago { get; set; }
+    }
+
+    /// <summary>Pago QR registrado (tabla Pago). Es también el comprobante.</summary>
+    [DataContract(Namespace = Constantes.NamespaceServicio)]
+    public class Pago
+    {
+        [DataMember(Order = 1)] public string Referencia { get; set; }
+        [DataMember(Order = 2)] public DateTime Fecha { get; set; }
+        [DataMember(Order = 3)] public string Cuenta { get; set; }
+        [DataMember(Order = 4)] public string Cliente { get; set; }
+        [DataMember(Order = 5)] public string Comercio { get; set; }
+        [DataMember(Order = 6)] public string Ruc { get; set; }
+        [DataMember(Order = 7)] public decimal Importe { get; set; }
+        [DataMember(Order = 8)] public string Moneda { get; set; }
+        [DataMember(Order = 9)] public string Estado { get; set; }
+        [DataMember(Order = 10)] public int Movimiento { get; set; }
+        [DataMember(Order = 11)] public string Empleado { get; set; }
+        /// <summary>Saldo de la cuenta de origen después del pago (solo en la respuesta del pago; 0 en el historial).</summary>
+        [DataMember(Order = 12)] public decimal SaldoCuenta { get; set; }
+    }
+
+    /// <summary>Datos de registrarPagoQr (lo arma el servicio SOAP con los parámetros de la operación).</summary>
+    public class SolicitudPagoQr
+    {
+        /// <summary>Lo leído del QR (EUREKABANK|PAY|token) o el token solo.</summary>
+        public string CodigoQr { get; set; }
+        public string Cuenta { get; set; }
+        /// <summary>Clave de 6 dígitos de la cuenta: es la autorización del cliente dueño de la cuenta.</summary>
+        public string ClaveCuenta { get; set; }
+        public decimal Importe { get; set; }
+        public string CodEmpleado { get; set; }
+        /// <summary>Identificador único que genera el cliente por cada intento de pago: un reenvío no cobra dos veces.</summary>
+        public string ClaveIdempotencia { get; set; }
+    }
+
+    /// <summary>Respuesta de convertirSaldo: saldo de la cuenta en otra moneda con la tasa de Frankfurter.</summary>
+    [DataContract(Namespace = Constantes.NamespaceServicio)]
+    public class Conversion
+    {
+        [DataMember(Order = 1)] public string Cuenta { get; set; }
+        [DataMember(Order = 2)] public decimal SaldoUsd { get; set; }
+        [DataMember(Order = 3)] public string Moneda { get; set; }
+        [DataMember(Order = 4)] public decimal Tasa { get; set; }
+        [DataMember(Order = 5)] public decimal SaldoConvertido { get; set; }
+        /// <summary>Fecha de la tasa que publica la fuente (no es cotización en tiempo real).</summary>
+        [DataMember(Order = 6)] public string FechaTasa { get; set; }
+        [DataMember(Order = 7)] public string Fuente { get; set; }
     }
 
     /// <summary>Empleado que inició sesión (tabla Empleado). Su código queda en cada movimiento.</summary>

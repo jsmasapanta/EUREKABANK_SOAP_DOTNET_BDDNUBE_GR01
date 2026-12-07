@@ -50,5 +50,55 @@ namespace ec.edu.monster.ws
         [OperationContract(Name = "registrarTransferencia")]
         [FaultContract(typeof(ErrorServicio))]
         decimal RegistrarTransferencia(string cuentaOrigen, string cuentaDestino, decimal importe, string codEmpleado);
+
+        // ---------- Mashup: agencias (mapa y rutas), pagos QR y conversión de moneda ----------
+
+        /// <summary>Agencias activas con latitud y longitud (el cliente calcula la ruta con OSRM).</summary>
+        [OperationContract(Name = "listarAgencias")]
+        [FaultContract(typeof(ErrorServicio))]
+        List<Agencia> ListarAgencias();
+
+        /// <summary>Comercios con el contenido de su QR (pestaña Comercios QR del panel).</summary>
+        [OperationContract(Name = "listarComercios")]
+        [FaultContract(typeof(ErrorServicio))]
+        List<Comercio> ListarComercios();
+
+        /// <summary>Identifica al comercio a partir de lo leído del QR (EUREKABANK|PAY|token) o del token solo.</summary>
+        [OperationContract(Name = "identificarComercio")]
+        [FaultContract(typeof(ErrorServicio))]
+        Comercio IdentificarComercio(string codigoQr);
+
+        /// <summary>El comercio genera un cobro QR: importe fijo, vence en 10 minutos y se paga una sola vez.</summary>
+        [OperationContract(Name = "generarCobroQr")]
+        [FaultContract(typeof(ErrorServicio))]
+        CobroQr GenerarCobroQr(string codigoComercio, decimal importe, string codEmpleado);
+
+        /// <summary>Estado del cobro QR (PENDIENTE, PAGADA, VENCIDA o ANULADA).</summary>
+        [OperationContract(Name = "consultarCobroQr")]
+        [FaultContract(typeof(ErrorServicio))]
+        CobroQr ConsultarCobroQr(string codigoQr);
+
+        /// <summary>
+        /// Paga al comercio del QR: debita la cuenta (011 Pago QR) y acredita al comercio (012 Cobro QR) en una transacción.
+        /// claveCuenta = clave de 6 dígitos de la cuenta. Un reenvío con la misma claveIdempotencia devuelve el mismo pago.
+        /// </summary>
+        [OperationContract(Name = "registrarPagoQr")]
+        [FaultContract(typeof(ErrorServicio))]
+        Pago RegistrarPagoQr(string codigoQr, string cuenta, string claveCuenta, decimal importe, string codEmpleado, string claveIdempotencia);
+
+        /// <summary>Historial de pagos QR de la cuenta, el más reciente primero.</summary>
+        [OperationContract(Name = "traerPagos")]
+        [FaultContract(typeof(ErrorServicio))]
+        List<Pago> TraerPagos(string cuenta);
+
+        /// <summary>Saldo de la cuenta (en dólares) convertido con la tasa de la API Frankfurter. Solo informativo.</summary>
+        [OperationContract(Name = "convertirSaldo")]
+        [FaultContract(typeof(ErrorServicio))]
+        Conversion ConvertirSaldo(string cuenta, string moneda);
+
+        /// <summary>Monedas a las que se puede convertir el saldo.</summary>
+        [OperationContract(Name = "monedas")]
+        [FaultContract(typeof(ErrorServicio))]
+        List<string> Monedas();
     }
 }

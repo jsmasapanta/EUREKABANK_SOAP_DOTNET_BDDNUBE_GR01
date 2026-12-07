@@ -1,0 +1,91 @@
+@model CobroQrViewModel
+@{
+    ViewData["Title"] = "Cobrar con QR";
+}
+
+<div class="tema-cobro">
+    <h1 class="titulo">Cobrar con QR</h1>
+    <p class="ayuda">El comercio genera un cobro con el importe; el cliente lo escanea en «Pagar con QR», ve el importe y autoriza el pago con la clave de su cuenta.</p>
+
+    <div class="columnas">
+        <section class="tarjeta">
+            <h2 class="paso">1. Datos del cobro</h2>
+            <form asp-action="Cobrar" method="post" autocomplete="off">
+                <label for="CodigoComercio">Comercio que cobra</label>
+                <select id="CodigoComercio" name="CodigoComercio">
+                    @foreach (var c in Model.Comercios)
+                    {
+                        <option value="@c.Codigo" selected="@(c.Codigo == Model.CodigoComercio)">@c.Nombre · RUC @c.Ruc</option>
+                    }
+                </select>
+
+                <label for="Importe">Importe en dólares</label>
+                <input id="Importe" name="Importe" value="@Model.Importe" inputmode="decimal" placeholder="Ej.: 25.00" />
+
+                <button type="submit" class="boton boton-color ancho">GENERAR CÓDIGO QR</button>
+            </form>
+
+            <hr />
+            @if (!string.IsNullOrEmpty(Model.Error))
+            {
+                <div class="resultado error"><strong>No se pudo generar</strong><p>@Model.Error</p></div>
+            }
+            else
+            {
+                <div class="resultado vacio"><strong>—</strong></div>
+            }
+        </section>
+
+        <aside class="historial">
+            @if (Model.Cobro != null)
+            {
+                var c = Model.Cobro;
+                <div class="cobro-qr" id="cobro" data-token="@c.Token" data-vence="@c.Vence.ToString("o")">
+                    <h2>2. Muestre este código al cliente</h2>
+                    <img src="@Url.Action("CobroImagen", new { token = c.Token })" alt="Código QR del cobro" width="260" height="260" />
+                    <strong class="cobro-importe">$ @Formato.Dinero(c.Importe)</strong>
+                    <span>@c.Comercio</span>
+                    <div class="cobro-estado pendiente" id="estadoCobro">⏳ Esperando el pago · vence en <b id="restante">10:00</b></div>
+                    <code>@c.ContenidoQr</code>
+                </div>
+            }
+            else
+            {
+                <h2>Reglas del cobro QR</h2>
+                <ul>
+                    <li>El QR solo tiene <code>EUREKABANK|COBRO|</code> y un identificador aleatorio: ni cuentas, ni saldos, ni claves.</li>
+                    <li>El importe lo fija el comercio y no se puede cambiar al pagar.</li>
+                    <li>Vence a los 10 minutos y se paga una sola vez (aunque dos clientes lo escaneen).</li>
+                    <li>El débito al cliente (011) y el crédito al comercio (012) se hacen en una sola transacción en AWS.</li>
+                </ul>
+            }
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Cuenta regresiva y consulta del estado cada 3 segundos hasta que el cliente paga o el cobro vence.
+        (function () {
+            const caja = document.getElementById('cobro');
+            if (!caja) return;
+            const token = caja.dataset.token, vence = new Date(caja.dataset.vence);
+            const estado = document.getElementById('estadoCobro'), restante = document.getElementById('restante');
+            const reloj = setInterval(() => {
+                const s = Math.max(0, Math.round((vence - new Date()) / 1000));
+                if (restante) restante.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+            }, 1000);
+            const consulta = setInterval(async () => {
+                try {
+                    const r = await (await fetch('@Url.Action("EstadoCobro")?token=' + encodeURIComponent(token), { cache: 'no-store' })).json();
+                    if (r.estado === 'PAGADA') {
+                        estado.className = 'cobro-estado pagado'; estado.textContent = '✓ Pagado · referencia ' + r.referencia;
+                    } else if (r.estado === 'VENCIDA' || r.estado === 'ANULADA') {
+                        estado.className = 'cobro-estado vencido'; estado.textContent = '✖ Cobro ' + r.estado.toLowerCase() + ': genere uno nuevo';
+                    } else return;
+                    clearInterval(consulta); clearInterval(reloj);
+                } catch (e) { }
+            }, 3000);
+        })();
+    </script>
+}

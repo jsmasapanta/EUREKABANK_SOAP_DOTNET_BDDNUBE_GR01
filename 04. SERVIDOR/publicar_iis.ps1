@@ -45,6 +45,7 @@ Paso "2/5  Copiando el servidor a $Destino..."
 New-Item -ItemType Directory -Force -Path $Destino, "$Destino\bin" | Out-Null
 Copy-Item (Join-Path $Proyecto 'WSEureka.svc') $Destino -Force
 Copy-Item (Join-Path $Proyecto 'WSEureka.asmx') $Destino -Force
+Copy-Item (Join-Path $Proyecto 'QrImagen.ashx') $Destino -Force   # mashup: imagen PNG de los QR
 Copy-Item (Join-Path $Proyecto 'Web.config') $Destino -Force
 # Panel de monitoreo en la raíz del sitio (http://IP:8087/)
 foreach ($f in 'index.html','panel.js','panel.css','monster.jpg') { Copy-Item (Join-Path $Proyecto $f) $Destino -Force }

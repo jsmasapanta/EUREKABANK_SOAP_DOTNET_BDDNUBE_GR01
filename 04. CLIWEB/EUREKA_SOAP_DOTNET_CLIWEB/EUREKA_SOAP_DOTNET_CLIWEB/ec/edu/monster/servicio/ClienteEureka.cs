@@ -186,6 +186,68 @@ public class ClienteEureka : IDisposable
     public Task<decimal> RegistrarTransferenciaAsync(string token, string origen, string destino, decimal importe, string codEmpleado) =>
         InvocarAsync(token, c => c.RegistrarTransferenciaAsync(origen, destino, importe, codEmpleado));
 
+    // ---------- Mashup ----------
+
+    /// <summary>listarAgencias: agencias con coordenadas para el mapa.</summary>
+    public async Task<Agencia[]> ListarAgenciasAsync(string token) =>
+        await InvocarAsync(token, c => c.ListarAgenciasAsync()) ?? Array.Empty<Agencia>();
+
+    /// <summary>identificarComercio: el comercio del QR escaneado o escrito.</summary>
+    public Task<Comercio> IdentificarComercioAsync(string token, string codigo) =>
+        InvocarAsync(token, c => c.IdentificarComercioAsync(codigo));
+
+    /// <summary>listarComercios: comercios activos (para elegir quién cobra).</summary>
+    public async Task<Comercio[]> ListarComerciosAsync(string token) =>
+        await InvocarAsync(token, c => c.ListarComerciosAsync()) ?? Array.Empty<Comercio>();
+
+    /// <summary>generarCobroQr: el comercio crea un cobro con importe fijo (vence en 10 minutos).</summary>
+    public Task<CobroQr> GenerarCobroQrAsync(string token, string comercio, decimal importe, string codEmpleado) =>
+        InvocarAsync(token, c => c.GenerarCobroQrAsync(comercio, importe, codEmpleado));
+
+    /// <summary>consultarCobroQr: PENDIENTE, PAGADA, VENCIDA o ANULADA.</summary>
+    public Task<CobroQr> ConsultarCobroQrAsync(string token, string codigo) =>
+        InvocarAsync(token, c => c.ConsultarCobroQrAsync(codigo));
+
+    /// <summary>
+    /// Imagen PNG del QR del cobro: la genera el servidor (QrImagen.ashx) y la web la reenvía, así la página
+    /// la muestra también cuando se abre por https.
+    /// </summary>
+    public async Task<byte[]> ImagenCobroAsync(string tokenCobro)
+    {
+        string url = new Uri(new Uri(UrlServidor), "QrImagen.ashx?cobro=" + Uri.EscapeDataString(tokenCobro)).ToString();
+        try
+        {
+            using HttpResponseMessage r = await _imagen.GetAsync(url);
+            if (!r.IsSuccessStatusCode)
+            {
+                throw new ErrorServicioException(await r.Content.ReadAsStringAsync());
+            }
+            return await r.Content.ReadAsByteArrayAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException)
+        {
+            throw new ErrorServicioException($"No se pudo conectar a {UrlServidor}. Verifica IP, puerto y red.");
+        }
+    }
+
+    private static readonly HttpClient _imagen = new() { Timeout = TimeSpan.FromSeconds(15) };
+
+    /// <summary>registrarPagoQr: debita la cuenta y acredita al comercio; devuelve el comprobante.</summary>
+    public Task<Pago> PagarQrAsync(string token, SolicitudPagoQr s) =>
+        InvocarAsync(token, c => c.RegistrarPagoQrAsync(s.CodigoQr, s.Cuenta, s.ClaveCuenta, s.Importe, s.CodEmpleado, s.ClaveIdempotencia));
+
+    /// <summary>traerPagos: historial de pagos QR de la cuenta.</summary>
+    public async Task<Pago[]> TraerPagosAsync(string token, string cuenta) =>
+        await InvocarAsync(token, c => c.TraerPagosAsync(cuenta)) ?? Array.Empty<Pago>();
+
+    /// <summary>convertirSaldo: saldo en otra moneda con la tasa de Frankfurter.</summary>
+    public Task<Conversion> ConvertirSaldoAsync(string token, string cuenta, string moneda) =>
+        InvocarAsync(token, c => c.ConvertirSaldoAsync(cuenta, moneda));
+
+    /// <summary>monedas: monedas disponibles para la conversión.</summary>
+    public async Task<string[]> MonedasAsync() =>
+        await InvocarAsync(null, c => c.MonedasAsync()) ?? Array.Empty<string>();
+
     private async Task<T> InvocarAsync<T>(string? token, Func<IWSEureka, Task<T>> llamada)
     {
         if (_fabrica == null)

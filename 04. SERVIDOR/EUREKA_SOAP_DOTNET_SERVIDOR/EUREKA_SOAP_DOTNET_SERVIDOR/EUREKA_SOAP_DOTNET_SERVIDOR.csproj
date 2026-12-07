@@ -42,6 +42,10 @@
     <Reference Include="System.Configuration" />
     <Reference Include="System.Core" />
     <Reference Include="System.Data" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="QRCoder, Version=1.4.3.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\QRCoder.1.4.3\lib\net40\QRCoder.dll</HintPath>
+    </Reference>
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.ServiceModel" />
     <Reference Include="System.ServiceModel.Activation" />
@@ -52,6 +56,8 @@
   <ItemGroup>
     <Content Include="WSEureka.svc" />
     <Content Include="WSEureka.asmx" />
+    <Content Include="QrImagen.ashx" />
+    <None Include="packages.config" />
     <Content Include="index.html" />
     <Content Include="panel.js" />
     <Content Include="panel.css" />
@@ -62,6 +68,11 @@
     <Compile Include="ec\edu\monster\db\ConexionBD.cs" />
     <Compile Include="ec\edu\monster\modelo\Modelos.cs" />
     <Compile Include="ec\edu\monster\servicio\EurekaServicio.cs" />
+    <Compile Include="ec\edu\monster\servicio\EurekaServicio.Mashup.cs" />
+    <Compile Include="ec\edu\monster\integracion\FrankfurterCliente.cs" />
+    <Compile Include="ec\edu\monster\ws\QrImagen.ashx.cs">
+      <DependentUpon>QrImagen.ashx</DependentUpon>
+    </Compile>
     <Compile Include="ec\edu\monster\servicio\GestorSesiones.cs" />
     <Compile Include="ec\edu\monster\servicio\MonitorServidor.cs" />
     <Compile Include="ec\edu\monster\ws\ContextoPeticion.cs" />

@@ -67,6 +67,55 @@ namespace ec.edu.monster.ws
         public decimal RegistrarTransferencia(string cuentaOrigen, string cuentaDestino, decimal importe, string codEmpleado) =>
             Ejecutar("Transferencia", true, () => EurekaServicio.Instancia.RegistrarTransferencia(cuentaOrigen, cuentaDestino, importe, codEmpleado));
 
+        // ---------- Mashup: agencias, pagos QR y conversión de moneda ----------
+
+        [SoapHeader(nameof(Token), Direction = SoapHeaderDirection.In)]
+        [WebMethod(Description = "Agencias activas con latitud y longitud (mapa y rutas OSRM).")]
+        public Agencia[] ListarAgencias() =>
+            Ejecutar("Agencias", true, () => EurekaServicio.Instancia.ListarAgencias().ToArray());
+
+        [SoapHeader(nameof(Token), Direction = SoapHeaderDirection.In)]
+        [WebMethod(Description = "Comercios con el contenido de su código QR.")]
+        public Comercio[] ListarComercios() =>
+            Ejecutar("Comercios", true, () => EurekaServicio.Instancia.ListarComercios().ToArray());
+
+        [SoapHeader(nameof(Token), Direction = SoapHeaderDirection.In)]
+        [WebMethod(Description = "Identifica al comercio a partir de lo leído del QR (EUREKABANK|PAY|token).")]
+        public Comercio IdentificarComercio(string codigoQr) =>
+            Ejecutar("IdentificarQR", true, () => EurekaServicio.Instancia.IdentificarComercio(codigoQr));
+
+        [SoapHeader(nameof(Token), Direction = SoapHeaderDirection.In)]
+        [WebMethod(Description = "El comercio genera un cobro QR: importe fijo, vence en 10 minutos y se paga una sola vez.")]
+        public CobroQr GenerarCobroQr(string codigoComercio, decimal importe, string codEmpleado) =>
+            Ejecutar("CobroQR", true, () => EurekaServicio.Instancia.GenerarCobroQr(codigoComercio, importe, codEmpleado));
+
+        [SoapHeader(nameof(Token), Direction = SoapHeaderDirection.In)]
+        [WebMethod(Description = "Estado del cobro QR (PENDIENTE, PAGADA, VENCIDA o ANULADA).")]
+        public CobroQr ConsultarCobroQr(string codigoQr) =>
+            Ejecutar("EstadoCobroQR", true, () => EurekaServicio.Instancia.ConsultarCobroQr(codigoQr));
+
+        [SoapHeader(nameof(Token), Direction = SoapHeaderDirection.In)]
+        [WebMethod(Description = "Paga al comercio del QR con la clave de 6 dígitos de la cuenta (movimientos 011 y 012). Un reenvío con la misma claveIdempotencia no cobra dos veces.")]
+        public Pago RegistrarPagoQr(string codigoQr, string cuenta, string claveCuenta, decimal importe, string codEmpleado, string claveIdempotencia) =>
+            Ejecutar("PagoQR", true, () => EurekaServicio.Instancia.RegistrarPagoQr(new SolicitudPagoQr
+            {
+                CodigoQr = codigoQr, Cuenta = cuenta, ClaveCuenta = claveCuenta, Importe = importe,
+                CodEmpleado = codEmpleado, ClaveIdempotencia = claveIdempotencia
+            }));
+
+        [SoapHeader(nameof(Token), Direction = SoapHeaderDirection.In)]
+        [WebMethod(Description = "Historial de pagos QR de la cuenta, el más reciente primero.")]
+        public Pago[] TraerPagos(string cuenta) =>
+            Ejecutar("HistorialPagos", true, () => EurekaServicio.Instancia.TraerPagos(cuenta).ToArray());
+
+        [SoapHeader(nameof(Token), Direction = SoapHeaderDirection.In)]
+        [WebMethod(Description = "Saldo de la cuenta convertido a otra moneda con la API Frankfurter (solo informativo).")]
+        public Conversion ConvertirSaldo(string cuenta, string moneda) =>
+            Ejecutar("Conversion", true, () => EurekaServicio.Instancia.ConvertirSaldo(cuenta, moneda));
+
+        [WebMethod(Description = "Monedas a las que se puede convertir el saldo.")]
+        public string[] Monedas() => EurekaServicio.MonedasConversion;
+
         // Mismos códigos de error que WSEureka.svc: el detalle del Fault lleva <ErrorServicio><Codigo/><Mensaje/>.
         private T Ejecutar<T>(string operacion, bool requiereToken, Func<T> accion)
         {
